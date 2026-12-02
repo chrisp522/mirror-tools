@@ -32,8 +32,18 @@ test("adds vite.plugins when the config has none", () => {
 });
 
 test("does not change the config it was given", () => {
-  const config = { vite: { plugins: [a] } };
+  const plugins = [a];
+  const vite = { plugins };
+  const config = { vite };
   const result = withLocalPloyAssets(config);
+  assert.equal(config.vite, vite);
+  assert.equal(config.vite.plugins, plugins);
   assert.equal(config.vite.plugins.length, 1);
+  assert.equal(config.vite.plugins[0], a);
   assert.notEqual(result, config);
+  assert.notEqual(result.vite, config.vite);
+
+  const empty = {};
+  withLocalPloyAssets(empty);
+  assert.equal("vite" in empty, false);
 });
