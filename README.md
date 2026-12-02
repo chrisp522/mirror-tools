@@ -15,6 +15,7 @@ The mirror keeps its own copies of those files in `public/ploy-assets/` and serv
 - **The sync** (`mirror-sync-assets`): reads the source and downloads every referenced bucket file that `public/ploy-assets/` does not have yet. It never deletes anything. You run it by hand and commit the result.
 - **The prune** (`mirror-prune-assets`): a separate command you run by hand. It lists the files in `public/ploy-assets/` that no reference points at, and deletes them only when you add `--delete`.
 - **The Vite plugin** (`localPloyAssets` from `mirror-tools/vite`): while Astro builds, replaces each bucket prefix with `/ploy-assets`. The source files on disk stay as Ploy wrote them. Code under `node_modules` is left alone.
+  - **The config helper** (`withLocalPloyAssets` from `mirror-tools/astro`): takes Ploy's finished Astro config and returns a copy with the Vite plugin added after Ploy's own plugins. It does not change the config it is given.
 - **The check** (`mirror-check-assets`): runs after the build. It fails the build if the output still contains a bucket address, or references a `/ploy-assets/` file the build did not ship.
 
 All four read the address pattern from one internal module, `src/pattern.mjs`. It is not exported. The sync and the prune read references the same way, from one shared module.
@@ -93,7 +94,7 @@ Read the dry-run list before you run `--delete`. The list is only as good as the
 Add it to the mirror's `package.json` as a git dependency, pinned to a tag:
 
 ```json
-"mirror-tools": "github:chrisp522/mirror-tools#v1.0.5"
+"mirror-tools": "github:chrisp522/mirror-tools#v1.0.6"
 ```
 
 Then install with the mirror's package manager. Node 20 or later. The package has no dependencies of its own.
@@ -106,22 +107,15 @@ This is a git dependency, not one from the npm registry. The `.npmrc` in Ploy's 
 
 Keep Ploy's config files as they are. Which file you add depends on what Ploy's repo already has.
 
-**Ploy's repo already ships a Vercel config** (for example `vercel.astro.config.mjs`). Do not copy or edit it. Add a new file, for example `mirror.astro.config.mjs`, that imports it and appends the plugin:
+**Ploy's repo already ships a Vercel config** (for example `vercel.astro.config.mjs`). Do not copy or edit it. Add a new file, for example `mirror.astro.config.mjs`, that imports it and passes it to `withLocalPloyAssets`:
 
 ```js
-import { localPloyAssets } from "mirror-tools/vite";
+import { withLocalPloyAssets } from "mirror-tools/astro";
 import ployVercelConfig from "./vercel.astro.config.mjs";
-
-export default {
-  ...ployVercelConfig,
-  vite: {
-    ...ployVercelConfig.vite,
-    plugins: [...(ployVercelConfig.vite?.plugins ?? []), localPloyAssets()],
-  },
-};
+export default withLocalPloyAssets(ployVercelConfig);
 ```
 
-Do not wrap this in `defineConfig()` a second time. Ploy's file already did, and a second pass breaks type inference on the finished config. Appending puts the plugin after Ploy's own plugins, `tailwindcss()` included.
+Do not wrap this in `defineConfig()` a second time. Ploy's file already did, and a second pass breaks type inference on the finished config. The helper adds the plugin after Ploy's own plugins, `tailwindcss()` included. Every other setting in Ploy's config is kept.
 
 **Ploy's repo has no Vercel config.** Add your own, for example `vercel.astro.config.mjs`, with Ploy's settings from `astro.config.mjs` and the Vercel adapter:
 
